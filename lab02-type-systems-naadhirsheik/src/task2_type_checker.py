@@ -64,26 +64,7 @@ class TypeError_(Type):
 def type_check(expr: Expr) -> Type:
     """
     Determine the type of an expression.
-
-    Type Rules:
-    - IntLit -> IntType
-    - FloatLit -> FloatType
-    - BoolLit -> BoolType
-    - StringLit -> StringType
-    - Int + Int -> Int
-    - Int + Float or Float + Int -> Float
-    - Float + Float -> Float
-    - Int / Int -> Float (division always produces float)
-    - Bool and Bool -> Bool
-    - Bool or Bool -> Bool
-    - String ++ String -> String
-    - Int == Int -> Bool (comparison produces bool)
-    - IfExpr: condition must be Bool, branches must have same type
-
-    Returns TypeError_ with message for invalid operations.
     """
-    # YOUR CODE HERE
-    
     # Handle literal expressions
     if isinstance(expr, IntLit):
         return IntType()
@@ -110,7 +91,7 @@ def type_check(expr: Expr) -> Type:
                  (isinstance(left_type, FloatType) and isinstance(right_type, FloatType)):
                 return FloatType()
             else:
-                raise TypeError(f"Invalid operands for {expr.op}: {left_type} and {right_type}")
+                return TypeError_(f"Invalid operands for {expr.op}: {type(left_type).__name__} and {type(right_type).__name__}")
         
         # Division always produces float
         elif expr.op == '/':
@@ -118,146 +99,77 @@ def type_check(expr: Expr) -> Type:
                 isinstance(right_type, (IntType, FloatType))):
                 return FloatType()
             else:
-                raise TypeError(f"Invalid operands for /: {left_type} and {right_type}")
+                return TypeError_(f"Invalid operands for /: {type(left_type).__name__} and {type(right_type).__name__}")
         
         # Boolean operations
-        elif expr.op == 'and':
+        elif expr.op == 'and' or expr.op == 'or':
             if isinstance(left_type, BoolType) and isinstance(right_type, BoolType):
                 return BoolType()
             else:
-                raise TypeError(f"Invalid operands for 'and': {left_type} and {right_type}")
-        
-        elif expr.op == 'or':
-            if isinstance(left_type, BoolType) and isinstance(right_type, BoolType):
-                return BoolType()
-            else:
-                raise TypeError(f"Invalid operands for 'or': {left_type} and {right_type}")
+                return TypeError_(f"Invalid operands for '{expr.op}': {type(left_type).__name__} and {type(right_type).__name__}")
         
         # String concatenation
         elif expr.op == '++':
             if isinstance(left_type, StringType) and isinstance(right_type, StringType):
                 return StringType()
             else:
-                raise TypeError(f"Invalid operands for ++: {left_type} and {right_type}")
+                return TypeError_(f"Invalid operands for ++: {type(left_type).__name__} and {type(right_type).__name__}")
         
         # Comparison operations
-        elif expr.op == '==':
+        elif expr.op in ['==', '<', '>']:
             # Check if both operands are integers
             if isinstance(left_type, IntType) and isinstance(right_type, IntType):
                 return BoolType()
             else:
-                raise TypeError(f"Invalid operands for ==: {left_type} and {right_type}")
+                return TypeError_(f"Invalid operands for {expr.op}: {type(left_type).__name__} and {type(right_type).__name__}")
         
         else:
-            raise TypeError(f"Unknown operator: {expr.op}")
+            return TypeError_(f"Unknown operator: {expr.op}")
     
     # Handle if expressions
     elif isinstance(expr, IfExpr):
         # Check condition type
-        cond_type = type_check(expr.cond)
+        cond_type = type_check(expr.condition)
         if not isinstance(cond_type, BoolType):
-            raise TypeError(f"If condition must be Bool, got {cond_type}")
+            return TypeError_(f"If condition must be Bool, got {type(cond_type).__name__}")
         
         # Check branch types
-        then_type = type_check(expr.then_expr)
-        else_type = type_check(expr.else_expr)
+        then_type = type_check(expr.then_branch)
+        else_type = type_check(expr.else_branch)
         
         # Check if branch types match
         if type(then_type) != type(else_type):
-            raise TypeError(f"If branches must have same type, got {then_type} and {else_type}")
+            return TypeError_(f"If branches must have same type, got {type(then_type).__name__} and {type(else_type).__name__}")
         
         return then_type
     
     else:
-        raise TypeError(f"Unknown expression type: {type(expr)}")
-    
-    pass
+        return TypeError_(f"Unknown expression type: {type(expr).__name__}")
 
 
 def check_type_compatibility(expected_type: type, value: Any) -> bool:
     """
     Check if a runtime value is compatible with an expected Python type.
-
-    This function performs runtime type compatibility checking, supporting:
-    - Built-in types: int, float, str, bool, list, dict, set, tuple
-    - NoneType and None values
-    - Subtype relationships (e.g., bool is a subtype of int in Python)
-    - Custom type hierarchies
-
-    Args:
-        expected_type: A Python type object (e.g., int, str, list, etc.)
-        value: The runtime value to check for compatibility
-
-    Returns:
-        True if value is compatible with expected_type, False otherwise
-
-    Examples:
-        check_type_compatibility(int, 42) -> True
-        check_type_compatibility(int, 42.5) -> False
-        check_type_compatibility(list, [1, 2, 3]) -> True
-        check_type_compatibility(str, "hello") -> True
-        check_type_compatibility(type(None), None) -> True
-        check_type_compatibility(int, True) -> True  # bool is subtype of int
-
-    Notes:
-        - Handle NoneType by checking against type(None)
-        - Consider isinstance() for subtype checking
-        - Handle special cases like bool being a subtype of int
     """
-    # TODO: Implement type compatibility checking
-    
     # Handle NoneType checking
     if expected_type is type(None):
         return value is None
     
-    
+    # Special case: bool is a subtype of int in Python, but we want exact matching
     if expected_type is int and isinstance(value, bool):
-        return False  
-        return isinstance(value, expected_type)
-    
+        return False
     
     try:
         return isinstance(value, expected_type)
     except TypeError:
-        
         return False
-
-    raise NotImplementedError("check_type_compatibility not yet implemented")
 
 
 def infer_type(value: Any) -> type:
     """
     Infer the Python type of a runtime value.
-
-    This function analyzes a given value and returns its corresponding Python type.
-    It should handle all basic Python types and support type inference for:
-    - Numeric types: int, float, bool
-    - String type: str
-    - Collection types: list, dict, set, tuple
-    - None type: NoneType
-
-    Args:
-        value: Any Python value
-
-    Returns:
-        The inferred type of the value as a Python type object
-
-    Examples:
-        infer_type(42) -> int
-        infer_type(3.14) -> float
-        infer_type("hello") -> str
-        infer_type([1, 2, 3]) -> list
-        infer_type({'a': 1}) -> dict
-        infer_type(None) -> type(None)
-        infer_type(True) -> bool
-
-    Notes:
-        - Use type() or isinstance() to determine the value's type
-        - Consider the distinction between bool and int (even though bool is a subclass of int)
-        - Preserve the exact type, not parent types
     """
-    # TODO: Implement type inference
-    return type(value)  
+    return type(value)
 
 
 # Test expressions
@@ -277,3 +189,15 @@ if __name__ == "__main__":
     # Test: 1 + "hello" -> TypeError
     e4 = BinOp('+', IntLit(1), StringLit("hello"))
     print(f'1 + "hello": {type_check(e4)}')
+    
+    # Test: if true then 1 else 2 -> Int
+    e5 = IfExpr(BoolLit(True), IntLit(1), IntLit(2))
+    print(f'if true then 1 else 2: {type_check(e5)}')
+    
+    # Test: if true then 1 else "hello" -> TypeError
+    e6 = IfExpr(BoolLit(True), IntLit(1), StringLit("hello"))
+    print(f'if true then 1 else "hello": {type_check(e6)}')
+    
+    # Test: 5 > 3 -> Bool
+    e7 = BinOp('>', IntLit(5), IntLit(3))
+    print(f'5 > 3: {type_check(e7)}')
